@@ -53,9 +53,9 @@ async function requestMyMemory(text,sourceCode,targetCode,signal){
  return data.responseData.translatedText;
 }
 async function withTimeout(task,milliseconds=6500){
- const controller=new AbortController();
+ const controller=new AbortController();activeController=controller;
  const timer=setTimeout(()=>controller.abort(),milliseconds);
- try{return await task(controller.signal)}finally{clearTimeout(timer)}
+ try{return await task(controller.signal)}finally{clearTimeout(timer);if(activeController===controller)activeController=null}
 }
 async function translate(automatic=false){
  const q=source.value.trim();
