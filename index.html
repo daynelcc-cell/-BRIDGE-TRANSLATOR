@@ -74,13 +74,12 @@ async function translate(automatic=false){
    const translator=await Translator.create({sourceLanguage:fromSnapshot,targetLanguage:toSnapshot});
    try{translated=await translator.translate(q)}finally{translator.destroy?.()}
   }else{
-   let primaryError=null,used='Google';
    try{translated=await withTimeout(signal=>requestGoogle(q,fromSnapshot,toSnapshot,signal))}
    catch(error){
-    primaryError=error;used='MyMemory';
+    if(current!==requestId)throw error;
     translated=await withTimeout(signal=>requestMyMemory(q,fromSnapshot,toSnapshot,signal));
    }
-   if(!translated.trim())throw primaryError||new Error('No se recibió una traducción');
+   if(!translated.trim())throw new Error('No se recibió una traducción');
   }
   if(current!==requestId||source.value.trim()!==sourceSnapshot||from.value!==fromSnapshot||to.value!==toSnapshot)return;
   result.textContent=translated;update();saveHistory(sourceSnapshot,translated,fromSnapshot,toSnapshot);
