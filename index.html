@@ -92,7 +92,45 @@ async function translate(automatic=false){
 }
 function scheduleAuto(){clearTimeout(autoTimer);requestId++;const q=source.value.trim();if(!q){result.textContent='';update();msg('Escribe para traducir automáticamente.');return}if(from.value===to.value){msg('Elige dos idiomas diferentes.','error');return}msg('Preparando traducción automática…');autoTimer=setTimeout(()=>translate(true),50)}
 function speak(text,lang){if(!text.trim()){msg('No hay texto para escuchar.','error');return}if(!('speechSynthesis'in window)){msg('La lectura en voz alta no está disponible en este navegador.','error');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=lang==='ru'?'ru-RU':lang==='en'?'en-US':'es-ES';speechSynthesis.speak(u)}
-function startMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){msg('El reconocimiento de voz no está disponible en este navegador. Prueba Chrome en Android.','error');return}if(recognition){recognition.stop();recognition=null;$('micBtn').textContent='🎙 Voz';return}recognition=new SR();recognition.lang=from.value==='ru'?'ru-RU':from.value==='en'?'en-US':'es-ES';recognition.interimResults=true;recognition.continuous=false;recognition.onstart=()=>{$('micBtn').textContent='■ Detener';msg('Escuchando… habla ahora.','good')};recognition.onresult=e=>{let s='';for(let i=e.resultIndex;i<e.results.length;i++)s+=e.results[i][0].transcript;source.value=s;update();scheduleAuto()};recognition.onerror=()=>msg('No se pudo reconocer la voz. Revisa el permiso del micrófono.','error');recognition.onend=()=>{$('micBtn').textContent='🎙 Voz';recognition=null};recognition.start()}
+async function startMic(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const button=$('micBtn');
+ if(!window.isSecureContext){msg('El micrófono necesita una conexión segura HTTPS. Abre BRIDGE TRANSLATOR desde su dirección oficial.','error');return}
+ if(!navigator.mediaDevices?.getUserMedia){msg('Este navegador no permite acceder al micrófono. Prueba Google Chrome actualizado.','error');return}
+ if(!SR){msg('Tu navegador no ofrece reconocimiento de voz compatible. En Android, abre esta página en Google Chrome actualizado.','error');return}
+ if(recognition){try{recognition.stop()}catch{}return}
+ button.disabled=true;
+ let stream=null;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  stream.getTracks().forEach(track=>track.stop());
+  const rec=new SR();recognition=rec;
+  rec.lang=from.value==='ru'?'ru-RU':from.value==='en'?'en-US':'es-ES';
+  rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+  rec.onstart=()=>{listening=true;button.disabled=false;button.textContent='■ Detener';msg('Escuchando… habla ahora.','good')};
+  rec.onresult=e=>{
+   let finalText='',interimText='';
+   for(let i=e.resultIndex;i<e.results.length;i++){
+    const part=e.results[i][0]?.transcript||'';
+    if(e.results[i].isFinal)finalText+=part;else interimText+=part;
+   }
+   const spoken=(finalText||interimText).trim();
+   if(spoken){source.value=spoken;update();if(finalText.trim())scheduleAuto()}
+  };
+  rec.onerror=e=>{
+   const messages={not-allowed:'Permite el acceso al micrófono para este sitio desde los ajustes del navegador.',service-not-allowed:'El servicio de reconocimiento de voz está bloqueado por el navegador o la red.',audio-capture:'No se detectó un micrófono disponible.',network:'El reconocimiento de voz necesita conectarse al servicio de voz; revisa tu conexión.',no-speech:'No se detectó voz. Acerca el micrófono y vuelve a intentarlo.',aborted:'Reconocimiento detenido.'};
+   msg(messages[e.error]||('Error del micrófono: '+e.error),'error');
+  };
+  rec.onend=()=>{listening=false;if(recognition===rec)recognition=null;button.disabled=false;button.textContent='🎙 Voz'};
+  rec.start();
+ }catch(e){
+  if(stream)stream.getTracks().forEach(track=>track.stop());
+  recognition=null;button.disabled=false;button.textContent='🎙 Voz';
+  if(e.name==='NotAllowedError'||e.name==='PermissionDeniedError')msg('Permiso del micrófono denegado. En Chrome: toca el candado junto a la dirección → Permisos → Micrófono → Permitir.','error');
+  else if(e.name==='NotFoundError')msg('No se encontró un micrófono en este dispositivo.','error');
+  else msg('No se pudo iniciar el micrófono: '+(e.message||e.name),'error');
+ }
+}
 function setMode(mode){translationMode=mode;$('onlineMode').setAttribute('aria-pressed',String(mode==='online'));$('offlineMode').setAttribute('aria-pressed',String(mode==='offline'));$('modeInfo').textContent=mode==='online'?'Traducción por Internet':'Solo motor local del dispositivo';msg(mode==='offline'?'Modo offline seleccionado. Requiere un navegador compatible y paquetes de idioma descargados.':'Modo online seleccionado. Requiere Internet.','good');if(source.value.trim())scheduleAuto()}$('onlineMode').onclick=()=>setMode('online');$('offlineMode').onclick=()=>setMode('offline');$('translateBtn').onclick=()=>translate(false);$('swapBtn').onclick=()=>{const v=from.value;from.value=to.value;to.value=v;const t=source.value;source.value=result.textContent;result.textContent=t;update();scheduleAuto()};$('clearBtn').onclick=()=>{source.value='';result.textContent='';update();msg('Texto borrado.')};$('shareTranslationBtn').onclick=async()=>{if(!result.textContent.trim())return msg('Todavía no hay una traducción para compartir.','error');const text='BRIDGE TRADUCTOR\n'+source.value+'\n\nTraducción ('+codes[to.value]+'):\n'+result.textContent+'\n\nUna herramienta de YOUR BRIDGE HOME';try{if(navigator.share)await navigator.share({title:'Mi traducción · BRIDGE TRADUCTOR',text});else{await navigator.clipboard.writeText(text);msg('Traducción copiada para compartir.','good')}}catch(e){if(e.name!=='AbortError')msg('No se pudo compartir. Puedes copiar la traducción.','error')}};$('clearHistoryBtn').onclick=()=>{if(!historyItems.length)return msg('El historial ya está vacío.');if(!confirm('¿Quieres vaciar todo el historial de traducciones?'))return;historyItems=[];try{localStorage.removeItem(HISTORY_KEY)}catch{}renderHistory();msg('Historial vaciado.','good')};$('copyBtn').onclick=async()=>{if(!result.textContent)return msg('Todavía no hay traducción.','error');try{await navigator.clipboard.writeText(result.textContent);msg('Traducción copiada.','good')}catch{result.select();msg('Selecciona y copia el texto manualmente.')}};$('speakBtn').onclick=()=>speak(result.textContent,to.value);$('micBtn').onclick=startMic;source.oninput=()=>{update();scheduleAuto();requestAnimationFrame(()=>{source.scrollTop=source.scrollHeight;source.scrollLeft=source.scrollWidth})};from.onchange=()=>{if(recognition)recognition.stop();update();scheduleAuto()};to.onchange=()=>{update();scheduleAuto()};
 $('shareBtn').onclick=async()=>{const data={title:'BRIDGE TRADUCTOR',text:'Traduce y comunícate con BRIDGE TRADUCTOR, una herramienta de YOUR BRIDGE HOME.',url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.url);msg('Enlace copiado para compartir.','good')}}catch{}};
 $('conversationBtn').onclick=()=>{source.value='';result.textContent='';update();source.focus();msg('Modo conversación: habla o escribe en el idioma seleccionado, traduce y luego pulsa ⇄ para responder en el otro idioma.','good')};
