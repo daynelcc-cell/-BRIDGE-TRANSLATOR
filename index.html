@@ -85,10 +85,17 @@ async function translate(automatic=false){
    const translator=await Translator.create({sourceLanguage:fromSnapshot,targetLanguage:toSnapshot});
    try{translated=await translator.translate(q)}finally{translator.destroy?.()}
   }else{
+   let googleError=null;
    try{translated=await withTimeout(signal=>requestGoogle(q,fromSnapshot,toSnapshot,signal))}
    catch(error){
     if(current!==requestId)throw error;
-    translated=await withTimeout(signal=>requestMyMemory(q,fromSnapshot,toSnapshot,signal));
+    googleError=error;
+    try{translated=await withTimeout(signal=>requestMyMemory(q,fromSnapshot,toSnapshot,signal))}
+    catch(memoryError){
+     if(current!==requestId)throw memoryError;
+     const detail=[googleError?.message,memoryError?.message].filter(Boolean).join(' | ');
+     throw new Error('No se pudo conectar con ningún motor. Detalle: '+detail);
+    }
    }
    if(!translated.trim())throw new Error('No se recibió una traducción');
   }
@@ -96,7 +103,7 @@ async function translate(automatic=false){
   result.textContent=translated;update();saveHistory(sourceSnapshot,translated,fromSnapshot,toSnapshot);
   msg(translationMode==='offline'?'Traducción local lista. No se envió el texto a Internet.':'Traducción lista. Motor automático con respaldo si el primero no responde.','good');
  }catch(e){
-  if(current===requestId)msg(translationMode==='offline'?(e.message||'La traducción offline no está disponible. Descarga los idiomas compatibles en el navegador cuando tengas Internet.'):'Los dos servicios de traducción no respondieron. No necesitas VPN para usar la aplicación, pero la red puede estar bloqueando ambos servicios. Prueba de nuevo más tarde.','error');
+  if(current===requestId)msg(translationMode==='offline'?(e.message||'La traducción offline no está disponible. Descarga los idiomas compatibles en el navegador cuando tengas Internet.'):(e.message||'No se pudo completar la traducción. Comprueba tu conexión e inténtalo de nuevo.'),'error');
  }finally{
   if(current===requestId){if(activeController)activeController=null;if(!automatic){btn.disabled=false;btn.textContent='Traducir ahora  →'}}
  }
