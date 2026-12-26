@@ -242,7 +242,7 @@ $('addGlossary').onclick=()=>{const a=$('glossarySource').value.trim(),b=$('glos
 $('translate').onclick=()=>translate(false);$('online').onclick=()=>setMode('online');$('offline').onclick=()=>setMode('offline');
 source.addEventListener('input',()=>{paint();queueDraft();schedule()});from.onchange=handleLanguageChange;to.onchange=handleLanguageChange;
 $('swap').onclick=()=>{const a=from.value;from.value=to.value;to.value=a;handleLanguageChange()};
-$('clear').onclick=()=>{source.value='';result.textContent='';lastTranslatedInput='';clearDraft();sequence++;if(controller)controller.abort();paint();say('Texto borrado.')};
+$('clear').onclick=()=>{source.value='';result.textContent='';$('contextMeanings').hidden=true;$('contextMeaningList').textContent='';lastTranslatedInput='';clearDraft();sequence++;if(controller)controller.abort();paint();say('Texto borrado.')};
 $('copy').onclick=async()=>{if(!result.textContent)return say('No hay traducción para copiar.','error');try{await navigator.clipboard.writeText(result.textContent);say('Traducción copiada.','good')}catch{say('No se pudo copiar automáticamente. Mantén pulsado el texto para copiarlo.','error')}};
 $('listen').onclick=speak;
 $('share').onclick=async()=>{if(!result.textContent)return say('No hay traducción para compartir.','error');const text=source.value+'\n\n'+result.textContent;try{if(navigator.share)await navigator.share({title:'BRIDGE TRANSLATOR',text});else{await navigator.clipboard.writeText(text);say('Texto copiado para compartir.','good')}}catch(e){if(e.name!=='AbortError')say('No se pudo compartir.','error')}};
