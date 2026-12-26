@@ -173,29 +173,49 @@ async function loadContextMeanings(word,sl,tl,seq){
  const box=$('contextMeanings'),list=$('contextMeaningList'),intro=$('contextIntro'),note=$('contextNote');
  box.hidden=true;list.textContent='';
  const clean=word.trim();
- const dictionaryLanguages={en:'en',es:'es',ru:'ru',pt:'pt-BR'};
- const dictionaryLanguage=dictionaryLanguages[sl];
- if(!dictionaryLanguage||!/^[\p{L}]+(?:[-'’][\p{L}]+)?$/u.test(clean)||clean.length>40)return;
- box.hidden=false;intro.textContent='Buscando los distintos sentidos de «'+clean+'»…';note.textContent='Consulta de diccionario en línea. Requiere Internet.';
+ if(!/^[\\p{L}]+(?:[-'’][\\p{L}]+)?$/u.test(clean)||clean.length>60)return;
+ box.hidden=false;intro.textContent='Buscando en el diccionario multilingüe…';note.textContent='Consulta gratuita en línea. La cobertura depende del idioma y de la palabra.';
+ const langNames={es:'español',en:'inglés',ru:'ruso',pt:'portugués'};
+ const escapeText=v=>String(v||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
  try{
-  const response=await fetch('https://api.dictionaryapi.dev/api/v2/entries/'+dictionaryLanguage+'/'+encodeURIComponent(clean));
-  if(!response.ok)throw Error('No hay una entrada disponible para esta palabra en el diccionario.');
-  const data=await response.json();
+  let entries=[];
+  let sourceName=langNames[sl]||sl;
+  try{
+   const url='https://api.wiktapi.dev/v1/en/word/'+encodeURIComponent(clean)+'/definitions?lang='+encodeURIComponent(sl);
+   const response=await fetch(url,{headers:{'Accept':'application/json'}});
+   if(!response.ok)throw Error('Wiktapi '+response.status);
+   const data=await response.json();
+   const raw=Array.isArray(data)?data:(data.entries||data.definitions||[]);
+   entries=raw.flatMap(entry=>{
+    const senses=entry.senses||entry.definitions||[];
+    return senses.flatMap(s=>{
+     const glosses=s.glosses||s.definitions||[s.gloss||s.definition].filter(Boolean);
+     const examples=s.examples||[];
+     return glosses.map((g,index)=>({part:entry.pos||entry.part_of_speech||'Uso',definition:escapeText(typeof g==='string'?g:(g.text||g.gloss||'')),example:escapeText(examples[index]?.text||examples[index]?.example||examples[0]?.text||'')}));
+    });
+   }).filter(x=>x.definition).slice(0,8);
+  }catch(primaryError){
+   const fallbackCodes={en:'en',es:'es',ru:'ru',pt:'pt-BR'};
+   const code=fallbackCodes[sl];
+   if(!code)throw primaryError;
+   const response=await fetch('https://api.dictionaryapi.dev/api/v2/entries/'+code+'/'+encodeURIComponent(clean));
+   if(!response.ok)throw primaryError;
+   const data=await response.json(),entry=Array.isArray(data)?data[0]:null;
+   entries=(entry?.meanings||[]).flatMap(m=>(m.definitions||[]).map(d=>({part:m.partOfSpeech||'Uso',definition:escapeText(d.definition),example:escapeText(d.example)}))).filter(x=>x.definition).slice(0,8);
+   sourceName=langNames[sl]||sl;
+  }
   if(seq!==sequence)return;
-  const entry=Array.isArray(data)?data[0]:null;
-  const meanings=(entry?.meanings||[]).flatMap(m=>(m.definitions||[]).slice(0,3).map(d=>({part:m.partOfSpeech||'Uso',definition:d.definition||'',example:d.example||''}))).filter(x=>x.definition).slice(0,6);
-  if(!meanings.length)throw Error('No se encontraron definiciones claras.');
-  const translated=await Promise.all(meanings.map(async m=>{
+  if(!entries.length)throw Error('No se encontraron acepciones para esta palabra.');
+  const translated=await Promise.all(entries.map(async m=>{
    const fields=[m.definition,m.example].filter(Boolean);
-   if(tl===sl)return {...m,translatedDefinition:m.definition,translatedExample:m.example};
-   const vals=await Promise.all(fields.map(async t=>{try{return await google(t,sl,tl)}catch{return t}}));
+   const vals=await Promise.all(fields.map(async t=>{try{return await google(t,'en',tl)}catch{return t}}));
    return {...m,translatedDefinition:vals[0]||m.definition,translatedExample:m.example?(vals[1]||m.example):''};
   }));
   if(seq!==sequence)return;
-  intro.textContent='«'+clean+'» puede cambiar de sentido según cómo se utilice. Revisa estas acepciones y sus ejemplos:';
-  list.innerHTML=translated.map((m,i)=>'<article class="context-meaning"><b>'+ (i+1)+'. '+escapeHTML(m.part)+'</b><p>'+escapeHTML(m.translatedDefinition)+'</p>'+(m.translatedExample?'<p class="context-example">Ejemplo: “'+escapeHTML(m.translatedExample)+'”</p>':'<p class="context-example">No hay ejemplo disponible para esta acepción.</p>')+'</article>').join('');
-  note.textContent='Definiciones consultadas en un diccionario del idioma de origen. Las explicaciones se traducen automáticamente al idioma elegido. Una misma palabra puede tener otros sentidos según la frase y la situación.';
- }catch(e){if(seq!==sequence)return;intro.textContent='No se pudieron cargar los significados para esta palabra.';list.textContent=e.message||'Inténtalo con otra palabra.';note.textContent='La consulta necesita Internet. La disponibilidad de definiciones depende del idioma y de la palabra buscada.'}
+  intro.textContent='«'+clean+'» en '+sourceName+': distintos sentidos, categorías y ejemplos de uso.';
+  list.innerHTML=translated.map((m,i)=>'<article class="context-meaning"><b>'+(i+1)+'. '+escapeHTML(m.part)+'</b><p>'+escapeHTML(m.translatedDefinition)+'</p>'+(m.translatedExample?'<p class="context-example">Ejemplo: “'+escapeHTML(m.translatedExample)+'”</p>':'')+'</article>').join('');
+  note.textContent='Fuente principal: Wiktionary mediante Wiktapi (contenido colaborativo, licencia CC BY-SA). Diccionario alternativo si está disponible. Las definiciones se traducen automáticamente; la cobertura varía según idioma y término.';
+ }catch(e){if(seq!==sequence)return;intro.textContent='No hay una entrada suficientemente completa para esta palabra.';list.textContent=e.message||'Prueba otra palabra o una forma básica del término.';note.textContent='El diccionario consulta fuentes multilingües gratuitas. No todas las palabras tienen definiciones o ejemplos en todos los idiomas.'}
 }
 async function translate(automatic=false){const q=source.value.trim(),sl=from.value,tl=to.value;if(!q){if(!automatic)say('Escribe primero el texto.','error');return}if(sl===tl){say('Selecciona dos idiomas diferentes.','error');return}const seq=++sequence;if(controller)controller.abort();$('translate').disabled=true;say(mode==='online'?'Buscando el primer motor disponible…':'Traduciendo en el dispositivo…');try{const translated=mode==='online'?await onlineTranslate(q,sl,tl,seq):await offlineTranslate(q,sl,tl);if(seq!==sequence||q!==source.value.trim()||sl!==from.value||tl!==to.value)return;result.textContent=applyGlossary(translated);loadContextMeanings(q,sl,tl,seq);lastTranslatedInput=q;lastTranslatedFrom=sl;lastTranslatedTo=tl;paint();trackSession();trackEvent('translation',sl,tl);if(!automatic){clearTimeout(commitTimer);saveHistory(q,translated,sl,tl);clearDraft()}else{queueCompletedMessage();queueDraft()}say(mode==='online'?'Traducción completada.':'Traducción local completada.','good')}catch(e){if(seq===sequence)say((mode==='online'?'No se pudo conectar con los motores. ':'Modo offline: ')+(e.message||'Inténtalo de nuevo.'),'error')}finally{if(seq===sequence)$('translate').disabled=false}}
 function schedule(){clearTimeout(timer);clearTimeout(commitTimer);sequence++;if(controller){controller.abort();controller=null}if(!source.value.trim()){$('contextMeanings').hidden=true;result.textContent='';paint();clearDraft();say('Escribe para traducir automáticamente.');return}if(from.value===to.value){say('Selecciona dos idiomas diferentes.','error');return}say('Preparando traducción…');timer=setTimeout(()=>translate(true),50)}
