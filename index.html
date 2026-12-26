@@ -212,7 +212,7 @@ function loadContextMeanings(text,sl,tl,seq){
  render();
  if(!window.__bridgeVoiceChangeBound){
   window.__bridgeVoiceChangeBound=true;
-  speechSynthesis.addEventListener?.('voiceschanged',()=>{if(!$('contextMeanings').hidden)render()});
+  speechSynthesis.addEventListener?.('voiceschanged',()=>{if(!$('contextMeanings').hidden)loadContextMeanings(result.textContent,from.value,to.value,sequence)});
  }
 }
 async function translate(automatic=false){const q=source.value.trim(),sl=from.value,tl=to.value;if(!q){if(!automatic)say('Escribe primero el texto.','error');return}if(sl===tl){say('Selecciona dos idiomas diferentes.','error');return}const seq=++sequence;if(controller)controller.abort();$('translate').disabled=true;say(mode==='online'?'Buscando el primer motor disponible…':'Traduciendo en el dispositivo…');try{const translated=mode==='online'?await onlineTranslate(q,sl,tl,seq):await offlineTranslate(q,sl,tl);if(seq!==sequence||q!==source.value.trim()||sl!==from.value||tl!==to.value)return;result.textContent=applyGlossary(translated);loadContextMeanings(q,sl,tl,seq);lastTranslatedInput=q;lastTranslatedFrom=sl;lastTranslatedTo=tl;paint();trackSession();trackEvent('translation',sl,tl);if(!automatic){clearTimeout(commitTimer);saveHistory(q,translated,sl,tl);clearDraft()}else{queueCompletedMessage();queueDraft()}say(mode==='online'?'Traducción completada.':'Traducción local completada.','good')}catch(e){if(seq===sequence)say((mode==='online'?'No se pudo conectar con los motores. ':'Modo offline: ')+(e.message||'Inténtalo de nuevo.'),'error')}finally{if(seq===sequence)$('translate').disabled=false}}
