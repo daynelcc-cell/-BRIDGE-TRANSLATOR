@@ -175,7 +175,7 @@ async function loadContextMeanings(word,sl,tl,seq){
  const clean=word.trim();
  const dictionaryLanguages={en:'en',es:'es',ru:'ru',pt:'pt-BR'};
  const dictionaryLanguage=dictionaryLanguages[sl];
- if(!dictionaryLanguage||!/^[\\p{L}]+(?:[-'’][\\p{L}]+)?$/u.test(clean)||clean.length>40)return;
+ if(!dictionaryLanguage||!/^[\p{L}]+(?:[-'’][\p{L}]+)?$/u.test(clean)||clean.length>40)return;
  box.hidden=false;intro.textContent='Buscando los distintos sentidos de «'+clean+'»…';note.textContent='Consulta de diccionario en línea. Requiere Internet.';
  try{
   const response=await fetch('https://api.dictionaryapi.dev/api/v2/entries/'+dictionaryLanguage+'/'+encodeURIComponent(clean));
