@@ -173,10 +173,10 @@ async function loadContextMeanings(word,sl,tl,seq){
  const box=$('contextMeanings'),list=$('contextMeaningList'),intro=$('contextIntro'),note=$('contextNote');
  box.hidden=true;list.textContent='';
  const clean=word.trim();
- if(!/^[\\p{L}]+(?:[-'’][\\p{L}]+)?$/u.test(clean)||clean.length>60)return;
+ if(!/^[\p{L}]+(?:[-'’][\p{L}]+)?$/u.test(clean)||clean.length>60)return;
  box.hidden=false;intro.textContent='Buscando en el diccionario multilingüe…';note.textContent='Consulta gratuita en línea. La cobertura depende del idioma y de la palabra.';
  const langNames={es:'español',en:'inglés',ru:'ruso',pt:'portugués'};
- const escapeText=v=>String(v||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
+ const escapeText=v=>String(v||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
  try{
   let entries=[];
   let sourceName=langNames[sl]||sl;
@@ -258,7 +258,7 @@ setAdminToolsAccess(false);
 document.querySelectorAll('[data-admin-limited]').forEach(b=>b.onclick=()=>studioShow(adminToolsEnabled?'Acceso de administrador · Sin coste':'Sección Premium','<p class="studio-result">'+(adminToolsEnabled?'Esta sección está reservada para tu cuenta administradora y no tendrá coste. El módulo de procesamiento de documentos e imágenes todavía debe implementarse; por ahora no procesa archivos.':'Esta herramienta está reservada para el administrador. Contacta al administrador para más detalles.')+'</p>'));
 function cleanText(){source.value=source.value.replace(/[\\u200B-\\u200D\\uFEFF]/g,'').replace(/[ \\t]+/g,' ').replace(/ *\\n */g,'\\n').replace(/\\n{3,}/g,'\\n\\n').trim();paint();queueDraft();schedule();say('Texto limpiado.','good')}
 function compareText(){const h=$('smartOutput');h.classList.add('open');h.innerHTML='<b>Original</b><div class="chat-line"><p>'+escapeHTML(source.value||'Sin texto')+'</p></div><b>Traducción</b><div class="chat-line"><p class="translated">'+escapeHTML(result.textContent||'Sin traducción')+'</p></div>'}
-function summarizeText(){const t=result.textContent.trim();if(!t)return say('Primero traduce un texto.','error');const parts=t.match(/[^.!?。！？]+[.!?。！？]?/g)||[t];const chosen=parts.length<=3?parts:parts.map((v,i)=>({v,i,n:v.trim().split(/\\s+/).length})).filter(x=>x.n>4).sort((a,b)=>b.n-a.n).slice(0,Math.min(3,Math.ceil(parts.length/4))).sort((a,b)=>a.i-b.i).map(x=>x.v);const h=$('smartOutput');h.classList.add('open');h.innerHTML='<b>Resumen orientativo</b><p>'+escapeHTML(chosen.join(' ').trim())+'</p><small class="empty">Resumen extractivo: selecciona frases del texto, no utiliza IA generativa.</small>'}
+function summarizeText(){const t=result.textContent.trim();if(!t)return say('Primero traduce un texto.','error');const parts=t.match(/[^.!?。！？]+[.!?。！？]?/g)||[t];const chosen=parts.length<=3?parts:parts.map((v,i)=>({v,i,n:v.trim().split(/\s+/).length})).filter(x=>x.n>4).sort((a,b)=>b.n-a.n).slice(0,Math.min(3,Math.ceil(parts.length/4))).sort((a,b)=>a.i-b.i).map(x=>x.v);const h=$('smartOutput');h.classList.add('open');h.innerHTML='<b>Resumen orientativo</b><p>'+escapeHTML(chosen.join(' ').trim())+'</p><small class="empty">Resumen extractivo: selecciona frases del texto, no utiliza IA generativa.</small>'}
 $('cleanText').onclick=cleanText;$('compareText').onclick=compareText;$('summarizeText').onclick=summarizeText;$('importText').onclick=()=>$('textFile').click();$('textFile').onchange=e=>{importTextFile(e.target.files?.[0]);e.target.value=''};$('downloadText').onclick=downloadTranslation;$('saveFavorite').onclick=saveFavorite;
 $('addGlossary').onclick=()=>{const a=$('glossarySource').value.trim(),b=$('glossaryTarget').value.trim();if(!a||!b)return say('Completa ambos términos.','error');glossary=glossary.filter(x=>x.a.toLowerCase()!==a.toLowerCase());glossary.push({a,b});try{localStorage.setItem(GLOSSARY_KEY,JSON.stringify(glossary));$('glossarySource').value='';$('glossaryTarget').value='';drawGlossary();say('Término guardado.','good')}catch{say('No se pudo guardar el glosario.','error')}};
 $('translate').onclick=()=>translate(false);$('online').onclick=()=>setMode('online');$('offline').onclick=()=>setMode('offline');
