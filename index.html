@@ -230,4 +230,45 @@ function saveBeforeLeaving(){clearTimeout(timer);timer=0;clearTimeout(draftTimer
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 try{const saved=JSON.parse(localStorage.getItem(CONV_KEY)||'null');if(Array.isArray(saved))conversations=saved.filter(x=>x&&Array.isArray(x.items)&&x.items.length);if(!conversations.length){const legacy=JSON.parse(localStorage.getItem('ybh_traductor_historial')||'null');if(Array.isArray(legacy)&&legacy.length){const items=legacy.map((x,i)=>({id:'legacy-'+i,a:String(x.a??x.source??x.original??x.text??'').trim(),b:String(x.b??x.translated??x.translation??x.result??'').trim(),sl:x.sl||x.from||'es',tl:x.tl||x.to||'en',at:Number(x.at||x.createdAt)||Date.now()})).filter(x=>x.a&&x.b);if(items.length){conversations=[{id:'legacy-'+Date.now(),title:'Historial recuperado',createdAt:Date.now(),items:items.slice(-100)}];persistConversations()}}}if(conversations.length)activeConversationId=conversations[conversations.length-1].id;const draft=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');if(draft&&draft.text&&!source.value){source.value=String(draft.text).slice(0,5000);if(draft.from&&labels[draft.from])from.value=draft.from;if(draft.to&&labels[draft.to])to.value=draft.to;lastFrom=from.value;lastTo=to.value;if(draft.conversationId&&conversations.some(x=>String(x.id)===String(draft.conversationId)))activeConversationId=draft.conversationId;result.textContent=draft.result||'';if(result.textContent.trim()){lastTranslatedInput=source.value.trim();lastTranslatedFrom=from.value;lastTranslatedTo=to.value}say('Borrador recuperado. Continúa escribiendo o pulsa «Traducir ahora».','good')}}catch{}paint();drawHistory();loadGlossary();loadFavorites();initAnalyticsConsent();
 })();
-</script></body></html>
+</script>
+<section id="bridgeFeedback" class="bridge-feedback">
+ <style>
+ .bridge-feedback{margin:22px auto;padding:20px;max-width:900px;border:1px solid #b99550;border-radius:18px;background:linear-gradient(145deg,#122a45,#0b1c30);color:#f4f6fb;font-family:inherit;box-shadow:0 12px 34px #0003}
+ .bridge-feedback h2{margin:0 0 8px;color:#e8c879;font-size:20px}.bridge-feedback p{color:#b8c5d5;line-height:1.6;font-size:13px}
+ .bridge-feedback .bf-stars{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.bridge-feedback .bf-star{background:#1a304a;border:1px solid #49617a;color:#7f91a8;border-radius:10px;padding:8px 11px;font-size:25px;cursor:pointer}
+ .bridge-feedback .bf-star[aria-pressed=true]{color:#ffd36f;border-color:#d2aa57;background:#3b321f}
+ .bridge-feedback textarea,.bridge-feedback input{width:100%;box-sizing:border-box;background:#07182a;color:#f4f6fb;border:1px solid #38516c;border-radius:10px;padding:12px;font:inherit;margin:5px 0 10px}
+ .bridge-feedback textarea{min-height:95px;resize:vertical}.bridge-feedback .bf-submit{border:0;border-radius:10px;padding:12px 18px;background:#e2bf72;color:#142238;font-weight:800;cursor:pointer}.bridge-feedback .bf-submit:disabled{opacity:.6}
+ .bridge-feedback .bf-status{min-height:18px;font-size:12px;margin-top:8px}.bridge-feedback .bf-note{font-size:11px;color:#93a5ba}
+ </style>
+ <h2>Valora Bridge Translator y deja tu opinión</h2>
+ <p>Tu opinión nos ayuda a mejorar. Evalúa esta aplicación y cuéntanos qué funciona bien, qué podemos corregir o qué nuevas funciones te gustaría tener. Cada valoración nos ayuda a ofrecer un mejor servicio.</p>
+ <form id="bfForm">
+  <strong>¿Cuántas estrellas le das?</strong>
+  <div class="bf-stars" role="group" aria-label="Evaluación de una a cinco estrellas">
+   <button class="bf-star" type="button" data-rating="1" aria-label="1 estrellas" aria-pressed="false">★</button><button class="bf-star" type="button" data-rating="2" aria-label="2 estrellas" aria-pressed="false">★</button><button class="bf-star" type="button" data-rating="3" aria-label="3 estrellas" aria-pressed="false">★</button><button class="bf-star" type="button" data-rating="4" aria-label="4 estrellas" aria-pressed="false">★</button><button class="bf-star" type="button" data-rating="5" aria-label="5 estrellas" aria-pressed="false">★</button>
+  </div>
+  <label for="bfName">Nombre (opcional)</label><input id="bfName" maxlength="60" placeholder="Tu nombre">
+  <label for="bfComment">Tu comentario</label><textarea id="bfComment" minlength="5" maxlength="1500" required placeholder="Escribe tu opinión, sugerencia o algo que debamos mejorar…"></textarea>
+  <button class="bf-submit" id="bfSend" type="submit">Enviar mi valoración</button>
+  <div class="bf-status" id="bfStatus" role="status" aria-live="polite"></div>
+  <div class="bf-note">La valoración se utilizará para mejorar el proyecto. Tu comentario no se mostrará públicamente.</div>
+ </form>
+</section>
+<script>
+(()=>{const APP="Bridge Translator",URL="https://lwgeillycitljubenzhv.supabase.co",KEY="sb_publishable_LaA2IPL1J_IWAH0CVMUcBQ_j-BZa2pe";
+const form=document.getElementById('bfForm');if(!form)return;let rating=0,clientPromise;
+const status=document.getElementById('bfStatus'),send=document.getElementById('bfSend');
+const stars=[...form.querySelectorAll('.bf-star')];
+function paint(){stars.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.rating)<=rating)))}
+stars.forEach(b=>b.addEventListener('click',()=>{rating=Number(b.dataset.rating);paint()}));
+async function client(){if(!clientPromise)clientPromise=(async()=>{if(!window.supabase?.createClient){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=()=>reject(Error('No se pudo cargar el servicio de opiniones.'));document.head.appendChild(s)})}return window.supabase.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}})})();return clientPromise}
+form.addEventListener('submit',async e=>{e.preventDefault();const comment=document.getElementById('bfComment').value.trim(),name=document.getElementById('bfName').value.trim();if(!rating){status.textContent='Selecciona una valoración de 1 a 5 estrellas.';return}if(comment.length<5){status.textContent='Escribe un comentario de al menos 5 caracteres.';return}
+send.disabled=true;status.textContent='Enviando tu opinión…';
+try{const sb=await client();const {error}=await sb.from('app_feedback').insert({app_name:APP,rating,comment,display_name:name||null});if(error)throw error;form.reset();rating=0;paint();status.textContent='Gracias por valorar la aplicación. Tu opinión nos ayudará a mejorar.'}
+catch(err){status.textContent='No se pudo enviar ahora. Comprueba tu conexión e inténtalo de nuevo.';console.error('Feedback submit:',err)}
+finally{send.disabled=false}
+});
+})();
+</script>
+</body></html>
