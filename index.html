@@ -229,12 +229,14 @@ async function bridgeRunImageOcr(autoTranslate=true){
  try{
   imageOcrStatus('Preparando escaneo y mejorando la imagen…');await bridgeLoadTesseract();
   const worker=await bridgeGetOcrWorker(ocrLangs[from.value]||'eng'),prepared=await bridgePrepareOcrImage(selectedImage);
-  const {data}=await worker.recognize(prepared),extracted=String(data.text||'').trim();
+  let {data}=await worker.recognize(prepared);let extracted=String(data.text||'').trim();
   if(!extracted)throw Error('No se detectó texto legible. Acerca la cámara, mejora la luz o selecciona otra imagen.');
+  let confidence=Number(data.confidence||0);
+  if(confidence>0&&confidence<72){imageOcrStatus('Mejorando la lectura: realizando un segundo escaneo…');try{await worker.setParameters({preserve_interword_spaces:'1',user_defined_dpi:'300',tessedit_pageseg_mode:'6'});const retry=await worker.recognize(prepared);const retryConfidence=Number(retry.data?.confidence||0);if(String(retry.data?.text||'').trim()&&retryConfidence>confidence){data=retry.data;extracted=String(data.text||'').trim();confidence=retryConfidence}}catch(retryError){console.warn('BRIDGE TRANSLATOR: segundo escaneo no disponible.',retryError)}}
   imageOcrStatus('Texto detectado. Corrigiendo errores de lectura y ortografía…');
   const correction=await bridgeCorrectOcrText(extracted,from.value),finalText=correction.text||bridgeCleanOcrText(extracted);
   source.value=finalText.slice(0,5000);paint();queueDraft();$('translateImageText').hidden=false;
-  const confidence=Number(data.confidence||0),quality=confidence>0&&confidence<55?' La lectura tiene confianza baja; revisa nombres, cifras y palabras.':'';
+  const quality=confidence>0&&confidence<65?' La lectura sigue teniendo confianza baja; revisa nombres, cifras y palabras.':'';
   const correctionNote=correction.available?(correction.corrected?'Se aplicaron correcciones ortográficas y gramaticales.':'Texto revisado.'):'Se limpió el texto; el corrector gramatical no respondió.';
   if(autoTranslate){imageOcrStatus('Texto preparado. Iniciando traducción…');await translate(false)}
   imageOcrStatus('Escaneo terminado. '+correctionNote+(quality?' '+quality:''));
