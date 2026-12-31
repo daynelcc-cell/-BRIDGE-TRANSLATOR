@@ -197,7 +197,7 @@ function bridgeCleanOcrText(text){
 }
 async function bridgeCorrectOcrText(text,lang){
  const clean=bridgeCleanOcrText(text);if(!clean)return {text:clean,corrected:false,available:false};
- const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),4500);
+ const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),9000);
  try{
   const body=new URLSearchParams({text:clean,language:grammarLangs[lang]||'auto',enabledOnly:'false'});
   const response=await fetch('https://api.languagetool.org/v2/check',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8',Accept:'application/json'},body,signal:ctrl.signal});
