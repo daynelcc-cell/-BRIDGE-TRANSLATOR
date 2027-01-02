@@ -7,7 +7,7 @@ const bytes=s=>{const p=s+'='.repeat((4-s.length%4)%4),raw=atob(p.replace(/-/g,'
 button.addEventListener('click',async()=>{button.disabled=true;const original=button.textContent;button.textContent='Activando…';try{
  if(!('Notification'in window)||!('serviceWorker'in navigator)||!('PushManager'in window))throw Error('Este navegador no admite notificaciones push. Abre BRIDGE TRANSLATOR en Chrome.');
  const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('No se concedió el permiso de notificaciones.');
- const sb=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ if(!window.supabase?.createClient)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=()=>reject(Error('No se pudo cargar Supabase.'));document.head.appendChild(s)});const sb=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  let {data:{user},error}=await sb.auth.getUser();if(error)throw error;
  if(!user){const a=await sb.auth.signInAnonymously({options:{data:{source:'bridge_translator_push'}}});if(a.error||!a.data?.user)throw Error('No se pudo crear una sesión segura para este dispositivo.');user=a.data.user;}
  const response=await fetch(EDGE,{cache:'no-store'});if(!response.ok)throw Error('No se pudo consultar la configuración push.');
